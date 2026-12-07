@@ -138,61 +138,47 @@ stops at TCP. None of these is a disagreement about the bytes.
 ### Questions
 
 **Why do the first DHCP messages come from 0.0.0.0 and go to
-255.255.255.255?** In frame 1 (DHCP Discover) the laptop has no IP address
-yet and doesn't know where the DHCP server is. It uses 0.0.0.0 as its source
-("this host, no address") and sends to the limited broadcast address
-255.255.255.255, inside an Ethernet broadcast to `ff:ff:ff:ff:ff:ff`, so
-every host on the subnet, the DHCP server included, receives it. Frame 3
-(DHCP Request) is still from 0.0.0.0, because the laptop can't use the
-offered 68.85.2.101 until the server confirms it in frame 4 (DHCP ACK). The
-server in frames 2 and 4 also sends to 255.255.255.255, because the laptop
-can't yet receive unicast traffic for an address it hasn't taken.
+255.255.255.255?** When the laptop sends frame 1 (DHCP Discover), it has no
+IP address yet, so it uses 0.0.0.0. It also doesn't know where the DHCP
+server is, so it sends to 255.255.255.255, the broadcast address that every
+host on the local network receives. Frame 3 (DHCP Request) is still from
+0.0.0.0, because the laptop can't use its new address until the server
+confirms it in frame 4. The server's replies (frames 2 and 4) are also sent
+to 255.255.255.255, because the laptop doesn't have an address yet to send
+them to.
 
-**The ARP request is 42 bytes and the reply is 60. Why?** Both carry
-the same 14 byte Ethernet header and 28 byte ARP message, which makes 42
-bytes. Ethernet's minimum frame is 64 bytes, or 60 without the 4 byte FCS.
-The capture was taken on the laptop:
+**The ARP request is 42 bytes and the reply is 60. Why?** Both frames hold
+the same 42 bytes: a 14 byte Ethernet header and a 28 byte ARP message.
+Ethernet frames must be at least 60 bytes, so shorter frames get padding
+added. The capture was taken on the laptop:
 
-- Frame 6 (the request) is a frame the laptop *sent*. It was captured
-  before the network card padded it, so the capture shows 42 bytes.
-- Frame 7 (the reply) is a frame the laptop *received*. It arrived already
-  padded to 60 bytes.
+- The request (frame 6) was *sent* by the laptop. It was captured before
+  the network card added the padding, so it shows 42 bytes.
+- The reply (frame 7) was *received* by the laptop. It arrived with the
+  padding already added, so it shows 60 bytes.
 
-The 18 padding bytes are not part of the ARP message, and that is why the
-parser never trusts the frame length for payload sizes. Frames 14 and 21
-show the same thing for TCP: a 54 byte segment was padded to 60.
+**Which frame has a bad checksum, and what did TCP do about it?** Frame 15,
+the server's first 1460 bytes of data, arrived with a bad checksum, so the
+laptop threw it away.
 
-**Which frame has a bad checksum, and what did TCP do about it?**
-
-1. Frame 15 is the server's first 1460 byte data segment
-   (`seq=2215467234`), and it has `cksum=bad`. The laptop's TCP discards it.
-2. Frame 16 (`seq=2215468694`, 656 bytes) arrives intact but out of order,
-   because it follows the bytes the laptop discarded.
-3. Frame 17: the laptop answers with a duplicate ACK,
-   `ack=2215467234`, the same value it sent in frame 12, meaning it is still
-   waiting for that byte. Wireshark labels it `[TCP Dup ACK 12#1]`. It also
-   carries a SACK block, `SLE=2215468694 SRE=2215469350`, which tells the
-   server the laptop already holds frame 16's bytes. SACK was agreed in the
-   handshake (frame 11 carries the SACK-permitted option), so only the
-   missing 1460 bytes need resending.
-4. A single duplicate ACK is not enough for fast retransmit, which needs 3.
-   So the server waits for its retransmission timer to run out and resends
-   the segment about 230 ms later, in frame 18 (same `seq=2215467234`,
-   `len=1460`, `cksum=ok`), which Wireshark labels `[TCP Retransmission]`.
-5. Frame 19: the laptop then ACKs `2215469350` = 2215467234 + 1460 + 656.
-   That one cumulative ACK covers both the retransmitted segment and frame
-   16, which the laptop had buffered.
+- Frame 16, the next piece of data, arrived fine.
+- Frame 17: the laptop sent a duplicate ACK (`ack=2215467234`, the same as
+  frame 12). It means "I'm still missing the data starting here." The ACK
+  also says the laptop already has frame 16.
+- Frame 18: the server sent the missing 1460 bytes again. This time the
+  checksum is ok.
+- Frame 19: the laptop ACKed everything (`ack=2215469350`), covering both
+  frame 18 and frame 16.
 
 **What is frame 24, and what made the router send it?** Frame 24 is an
-ICMP Time Exceeded message (type 11, code 0, "TTL exceeded in transit") from
-the gateway router 68.85.2.1. My parser prints it as `proto=1`. Frame 23 is a
-traceroute probe: a UDP datagram to 64.233.169.105:33434 with TTL 1. The
-first router decremented the TTL to 0, discarded the datagram, and sent this
-ICMP error back to the laptop. The error carries the original IPv4 header and
-the first 8 bytes of the UDP header, which is how traceroute matches the
-reply to its probe and learns the address of the first hop. Frame 23's IPv4
-header also has options (IHL 7, a 28 byte header), so its UDP header starts
-at byte 28 of the datagram, not 20.
+ICMP "Time Exceeded" message from the router 68.85.2.1. My parser prints it
+as `proto=1`, because ICMP is IP protocol 1.
+
+The router sent it because of frame 23, a traceroute probe that the laptop
+sent with a TTL of 1. Each router lowers the TTL by 1. When the TTL reaches
+0, the router throws the packet away and sends an error back to the sender.
+So the first router dropped frame 23 and sent frame 24 back to the laptop.
+That reply tells traceroute the address of the first router on the path.
 
 ## Experience
 
