@@ -1,8 +1,8 @@
 # Project 4: Packet Parser
 
-- Name: TODO
-- Email: TODO
-- Class: TODO
+- Name: Mackenzie Wright
+- Email: mackenziewright@u.boisestate.edu
+- Class: CS425
 
 ## Known Bugs or Issues
 
@@ -130,10 +130,7 @@ for the raw 16 bit field, unscaled, and that is what the header holds.
 Wireshark shows the same raw value as "Window: 502" in the TCP details,
 just above "Calculated window size: 64256". I left the parser as it is.
 
-**Display only.** The Conversations table is sorted by address, not by
-first appearance, and it rounds 4403 bytes to "4 kB" (see above). The
-Protocol column says HTTP for frame 15 of snaplen.pcap, where my parser
-stops at TCP. None of these is a disagreement about the bytes.
+**Display only.** The sort order and the "4 kB" rounding in the Conversations table are explained under Flows above, and the HTTP in snaplen.pcap's Protocol column is covered in the snaplen bullet. As stated above, none of these is a disagreement about the bytes.
 
 ### Questions
 
@@ -152,9 +149,9 @@ the same 42 bytes: a 14 byte Ethernet header and a 28 byte ARP message.
 Ethernet frames must be at least 60 bytes, so shorter frames get padding
 added. The capture was taken on the laptop:
 
-- The request (frame 6) was *sent* by the laptop. It was captured before
+- The request (frame 6) was sent by the laptop, and it was captured before
   the network card added the padding, so it shows 42 bytes.
-- The reply (frame 7) was *received* by the laptop. It arrived with the
+- The reply (frame 7) was recieved by the laptop, and it arrived with the
   padding already added, so it shows 60 bytes.
 
 **Which frame has a bad checksum, and what did TCP do about it?** Frame 15,
@@ -182,5 +179,4 @@ That reply tells traceroute the address of the first router on the path.
 
 ## Experience
 
-TODO: Describe your experience with the project (struggles, breakthroughs,
-etc.).
+I used an AI first approach to complete this project. I used the Claude CLI to help me code this project, and I verified the data produced by this project by using WireShark. I've used WireShark before, so I knew how to use it and roughly where to look to verify the data. It was easier to verify the data because it's a relatively small data set compared to what you typically get on a capture which I appreciated. However, this was a good refresher for me because it's been a while since I've used WireShark or had to examine any data on it. A few things listed above that differed between the project's output and the WireShark listed data I thought were issues with the code, but after further investigation they were stating the same thing just in different orders. I enjoy working with these kinds of projects and learning more about how to utilize WireShark, so I enjoyed working on this project. 
