@@ -14,6 +14,8 @@ Every function that parses bytes takes a pointer and a length and never
 reads past that length. The code in `src/lab.h` / `src/lab.c` is split into
 three layers, each one built only on the layers below it.
 
+Note: I put the capture in a file named `p4-captures`, so you must specify the folder to get a diff of the files using `./build/release/myapp p4-captures/malformed.pcap | diff - p4-captures/malformed.txt`.
+
 ### Layer 1: the pcap reader
 
 `pcap_open(reader, buf, len)` checks the 24 byte file header of a capture
